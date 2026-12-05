@@ -31,6 +31,21 @@ export function shuffle(list, rng) {
 
 const englishTokens = (s) => s.english.replace(/[.,!?;:]/g, ' ').split(/\s+/).filter(Boolean)
 
+// English chips (QT06) as they show in the bank (Dan, 2026-12-05): a sentence's first word loses its capital, so the one
+// capitalized chip no longer gives away where the sentence starts; in a line of two sentences ("Hi. How are you?") the
+// second one's first word too. Kept: I and its contractions, all-caps words (OK, TV), and names: words capitalized
+// somewhere in the course other than at a sentence start. Same tokens as englishTokens, in the same order. French chips
+// already go through chipCase.
+const englishSentences = (s) => s.english.split(/(?<=[.!?])\s+/).map((part) => part.replace(/[.,!?;:]/g, ' ').split(/\s+/).filter(Boolean))
+const courseNames = new WeakMap()
+const namesIn = (c) => {
+  const all = c.allSentences ?? c.sentences
+  if (!courseNames.has(all)) courseNames.set(all, new Set(all.flatMap((x) => englishSentences(x).flatMap((words) => words.slice(1).filter((t) => /^\p{Lu}/u.test(t))))))
+  return courseNames.get(all)
+}
+const keepsCapital = (c, t) => /^I($|['’])/.test(t) || /^\p{Lu}{2}/u.test(t) || namesIn(c).has(t)
+const englishChips = (c, s) => englishSentences(s).flatMap((words) => words.map((t, i) => (i > 0 || keepsCapital(c, t) ? t : t.charAt(0).toLowerCase() + t.slice(1))))
+
 export function indexContent(t) {
   const swBySentence = new Map()
   for (const sw of t.sentence_words) {
@@ -239,7 +254,7 @@ function englishChipDistractors(c, s, n, rng) {
   const seen = new Set()
   const out = []
   for (const x of shuffle(c.sentences, rng)) {
-    for (const t of englishTokens(x)) {
+    for (const t of englishChips(c, x)) {
       const key = t.toLowerCase()
       if (!needed.has(key) && !seen.has(key) && out.length < n) { seen.add(key); out.push(t) }
     }
@@ -325,7 +340,7 @@ export function makeQuestion(c, type, s, round, rng, last, { cantListen = false,
   if (type === 'QT06') {
     const accepted = [s.english, ...answersFor(c, s, 'fr_to_en')]
     if (variant === 'V0602') return { ...base, lang: 'en', typed: true, accepted, shown: s.english }
-    return { ...base, lang: 'en', chips: shuffle([...englishTokens(s), ...englishChipDistractors(c, s, chipDistractorCount(type, round), rng)], rng), accepted, shown: s.english }
+    return { ...base, lang: 'en', chips: shuffle([...englishChips(c, s), ...englishChipDistractors(c, s, chipDistractorCount(type, round), rng)], rng), accepted, shown: s.english }
   }
   if (type === 'QT07' || type === 'QT08') {
     const rows = c.swBySentence.get(s.sentence_id) ?? []

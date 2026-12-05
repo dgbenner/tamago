@@ -63,9 +63,10 @@ for (const [course, dir] of COURSES) {
       if (!checkTyped(q.accepted[0], q.accepted, opts).correct) add(k('main'), { ...at, issue: `the main answer "${q.accepted[0]}" is marked wrong`, severity: 'critical' })
       if (q.chips) {
         const src = q.type === 'QT06' ? null : q.type === 'QT09' ? t.sentences.find((x) => x.french === q.shown) : c.sentenceById.get(q.sentence_id)
-        const intended = q.type === 'QT06' ? q.english.replace(/[.,!?;:]/g, ' ').split(/\s+/).filter(Boolean) : (c.swBySentence.get(src?.sentence_id) ?? []).map((row) => (row.notes === 'name' ? row.surface : String(row.surface).toLowerCase()))
+        // QT06's chips show the sentence's first word in lower case (2026-12-05), so its chips are matched ignoring case.
+        const intended = q.type === 'QT06' ? q.english.replace(/[.,!?;:]/g, ' ').split(/\s+/).filter(Boolean).map((x) => x.toLowerCase()) : (c.swBySentence.get(src?.sentence_id) ?? []).map((row) => (row.notes === 'name' ? row.surface : String(row.surface).toLowerCase()))
         if (q.type === 'QT06' || src) {
-          const bag = [...q.chips]
+          const bag = q.type === 'QT06' ? q.chips.map((x) => x.toLowerCase()) : [...q.chips]
           const missing = intended.filter((x) => { const i = bag.indexOf(x); if (i < 0) return true; bag.splice(i, 1); return false })
           if (missing.length || !intended.length) add(k('chips'), { ...at, issue: `the chips can't build "${q.shown}" (missing ${JSON.stringify(missing)})`, severity: 'critical' })
           else if (!checkTyped(intended.join(' '), q.accepted, opts).correct) add(k('chip answer'), { ...at, issue: `building the answer from chips ("${intended.join(' ')}") is marked wrong`, severity: 'critical' })
