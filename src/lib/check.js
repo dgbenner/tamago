@@ -1,3 +1,5 @@
+import { registerNote } from './polite.js'
+
 // Rule-based answer checking (question-types.md section 7, plus the rulings in CLAUDE.md).
 // English contractions count as their long forms (2026-11-13: more of them, so "You're" and "You are" are one answer, in
 // checking and in keeping two choices from reading alike).
@@ -127,11 +129,19 @@ function realWordByAccent(typed, answer, vocabulary) {
 // show. cased: false for answers built from word chips (shown in lower case), which can't miss a capital; word: true
 // for a single word typed on its own. Lenient (the default): a missing capital or accent is right, with a note; strict:
 // either is wrong.
-export function checkTyped(input, accepted, { strict = false, lang = 'fr', vocabulary = new Set(), cased = true, word = false } = {}) {
+// course: the course id, for the register note (Dan, 2026-12-11; polite.js registerNote): an answer wrong only because it
+// mixes formal and informal ("Répétez, s'il te plaît") says so in one line, result.register.
+export function checkTyped(input, accepted, { strict = false, lang = 'fr', vocabulary = new Set(), cased = true, word = false, course = null } = {}) {
   const typed = readings(input, lang)
-  const miss = { correct: false, typo: false, accent: false, capitals: [], matched: accepted[0] }
-  if (!typed.main) return miss
   const answers = accepted.map((a) => ({ text: a, ...readings(a, lang) }))
+  const register = () => {
+    if (lang === 'en' || !course) return {}
+    const note = registerNote(input, course, (text) => { const r = readings(text, lang); return answers.find((a) => a.all.some((x) => r.all.some((t) => fold(x) === fold(t))))?.text ?? null })
+    return note ? { register: note } : {}
+  }
+  const miss0 = { correct: false, typo: false, accent: false, capitals: [], matched: accepted[0] }
+  if (!typed.main) return miss0
+  const miss = { ...miss0, ...register() }
   const same = (as) => answers.find((a) => a.all.some((r) => typed.all.some((t) => as(r) === as(t))))
   const caps = (m) => (cased ? capitalMisses(input, m, { word }) : [])
   const exact = same((x) => x)

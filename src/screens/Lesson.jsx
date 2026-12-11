@@ -600,7 +600,7 @@ function Build({ q, content, settings, result, onAnswer, newWords, hideFrench, o
     document.activeElement?.blur()
     // The answer as given travels with the result, so a flag can carry it to Flag review.
     // Chips are shown in lower case, so only a typed answer can miss a capital.
-    onAnswer({ ...checkTyped(value, q.accepted, { strict: settings.answer_strictness === 'strict', lang: q.lang, vocabulary: content.vocabulary[q.lang], cased: typing }), given: value })
+    onAnswer({ ...checkTyped(value, q.accepted, { strict: settings.answer_strictness === 'strict', lang: q.lang, vocabulary: content.vocabulary[q.lang], cased: typing, course: q.course }), given: value })
   }
   const answerText = picked.map((i) => q.chips[i]).join(' ')
   // The letters typed so far, and the chips they still match. One match (by text) moves into the answer at once;
@@ -848,7 +848,7 @@ function Typed({ q, content, settings, result, onAnswer, newWords, hideFrench, o
   const [text, setText] = useState('')
   const check = () => {
     document.activeElement?.blur()
-    onAnswer({ ...checkTyped(text, q.accepted, { strict: settings.answer_strictness === 'strict', lang: q.lang, vocabulary: content.vocabulary[q.lang] }), given: text })
+    onAnswer({ ...checkTyped(text, q.accepted, { strict: settings.answer_strictness === 'strict', lang: q.lang, vocabulary: content.vocabulary[q.lang], course: q.course }), given: text })
   }
   return (
     <>

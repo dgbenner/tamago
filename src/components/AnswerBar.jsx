@@ -83,6 +83,8 @@ export default function AnswerBar({ q, result, cantListen, flagReasons, onFlag, 
               {capitalNotes.map((c, i) => <p key={`c${i}`}>Don't forget the capital: <span lang={q.lang === 'en' ? 'en' : TL}>{[...c.word].map((ch, k) => (c.at.includes(k) ? <strong key={k}>{ch}</strong> : ch))}</span></p>)}
               {accentNotes.map((a, i) => <p key={`a${i}`}>Watch the accent: <span lang={q.lang === 'en' ? 'en' : TL}>{a.runs.map((r, k) => (r.mark ? <strong key={k}>{r.text}</strong> : <span key={k}>{r.text}</span>))}</span></p>)}
             </div>}
+            {/* Mixed formal and informal (Dan, 2026-12-11; polite.js registerNote): one line saying which way it goes. */}
+            {!good && result.register && <p data-register className="mt-0.5 break-words text-sm">{result.register}</p>}
             {!good && result.corrections?.length > 0 && <ul data-corrections className="mt-0.5 flex flex-col gap-0.5">{result.corrections.map((c, i) => <li key={i} className={`break-words ${i === 0 && /of \d+ right$/.test(c) ? 'text-muted' : ''}`}>{c}</li>)}</ul>}
             {why && showWhy && <p className="mt-1 break-words text-sm" data-why>{why}</p>}
           </div>

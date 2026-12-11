@@ -4,6 +4,7 @@ import { a1QuestionFor, makeA1Question } from './a1types.js'
 // Rule numbers (R01...) refer to the workbook's lesson_rules tab.
 import { accentKey, normalize, sameAnswer } from './check.js'
 import { notByEar } from './by-ear.js'
+import { registerOfPlease, registersIn, withPoliteForms } from './polite.js'
 
 export const BUILT_TYPES = new Set(['QT01', 'QT02', 'QT03', 'QT04', 'QT05', 'QT06', 'QT07', 'QT08', 'QT09', 'QT10', 'QT11', 'QT12', 'QT13', 'QT14', 'QT15', 'QT16', 'QT17', 'QT18'])
 // Word to image needs at least 3 pictured words to choose between.
@@ -37,6 +38,28 @@ const englishTokens = (s) => s.english.replace(/[.,!?;:]/g, ' ').split(/\s+/).fi
 // somewhere in the course other than at a sentence start. Same tokens as englishTokens, in the same order. French chips
 // already go through chipCase.
 const englishSentences = (s) => s.english.split(/(?<=[.!?])\s+/).map((part) => part.replace(/[.,!?;:]/g, ' ').split(/\s+/).filter(Boolean))
+// Politeness words move (Dan, 2026-12-11; src/lib/polite.js): every accepted answer that has a please-word is also
+// accepted with it in the language's other places, and a thank-you sentence first or last. Built per question, so the
+// content is untouched. The course id comes from the words (lang_id); capitals stay on words the course writes with a
+// capital mid-sentence (names, German nouns, Sie, I), and "right after the verb" knows the course's verbs.
+const politeHelp = new WeakMap()
+const politeOf = (c) => {
+  const all = c.allSentences ?? c.sentences
+  if (politeHelp.has(all)) return politeHelp.get(all)
+  const words = c.allWords ?? c.words ?? []
+  const caps = new Set()
+  for (const x of all) for (const text of [x.french, x.english]) {
+    for (const part of String(text).split(/(?<=[.!?])\s+/)) part.replace(/[.,!?;:¿¡"“”„«»]/g, ' ').split(/\s+/).filter(Boolean).slice(1).forEach((t) => { if (/^\p{Lu}/u.test(t)) caps.add(t) })
+  }
+  const verbs = new Set(words.filter((w) => w.part_of_speech === 'Verb').map((w) => String(w.form).toLowerCase()))
+  const help = { course: words[0]?.lang_id ?? 'fr', keepsCapital: (t) => (caps.has(t) && !verbs.has(String(t).toLowerCase())) || /^I($|['’])/.test(t), isVerb: (t) => verbs.has(String(t).toLowerCase()) }
+  politeHelp.set(all, help)
+  return help
+}
+export const politeAccepted = (c, list, english, side) => {
+  const h = politeOf(c)
+  return withPoliteForms(list, side === 'en' ? 'en' : h.course, { english, keepsCapital: h.keepsCapital, isVerb: h.isVerb })
+}
 const courseNames = new WeakMap()
 const namesIn = (c) => {
   const all = c.allSentences ?? c.sentences
@@ -242,10 +265,15 @@ function frenchChipDistractors(c, rows, n, rng) {
   // By accent-free key: a wrong chip never differs from a needed one, or another wrong one, only by an accent.
   const needed = new Set(rows.map((r) => accentKey(r.surface, 'fr')))
   const own = rows.map((r) => c.wordById.get(r.word_id)).filter(Boolean)
-  const contrasts = shuffle(own.flatMap((w) => c.contrast.get(w.form) ?? []), rng).filter((f) => !needed.has(accentKey(f, 'fr')))
+  // A please-word of one register only beside a verb or pronoun of that register (Dan, 2026-12-11): a random
+  // s'il te plaît under a vous sentence would be offered with no tile to make it right.
+  const course = politeOf(c).course
+  const speaks = registersIn(rows.map((r) => r.surface), course)
+  const fits = (form) => { const reg = registerOfPlease(form, course); return !reg || speaks.has(reg) }
+  const contrasts = shuffle(own.flatMap((w) => c.contrast.get(w.form) ?? []), rng).filter((f) => !needed.has(accentKey(f, 'fr')) && fits(f))
   const rank = (w) => (own.some((o) => o.part_of_speech === w.part_of_speech && o.gender === w.gender) ? 0
     : own.some((o) => o.part_of_speech === w.part_of_speech) ? 1 : 2)
-  const others = shuffle(c.words.filter((w) => !needed.has(accentKey(w.form, 'fr'))), rng).sort((a, b) => rank(a) - rank(b)).map((w) => w.form)
+  const others = shuffle(c.words.filter((w) => !needed.has(accentKey(w.form, 'fr')) && fits(w.form)), rng).sort((a, b) => rank(a) - rank(b)).map((w) => w.form)
   return distinctByAccent([...contrasts, ...others]).slice(0, n)
 }
 
@@ -305,13 +333,13 @@ export function makeQuestion(c, type, s, round, rng, last, { cantListen = false,
   if (last) last[type] = variant
   const base = {
     qid: `${type}-${s.sentence_id}-${Math.floor(rng() * 1e9)}`, type, variant, round, skill: c.typeById.get(type).skill,
-    sentence_id: s.sentence_id, french: s.french, english: s.english,
+    sentence_id: s.sentence_id, french: s.french, english: s.english, course: politeOf(c).course,
     segments: segmentFrench(c, s), audio: audioOf(s),
     ...(notByEar(s) ? { notByEar: true } : {}), // never listen-first (Lesson.jsx)
   }
   const meaningChoices = () => {
     // Never a choice that is also right: not the answer in other words or punctuation, nor any accepted meaning (2026-11-13).
-    const okMeanings = [s.english, ...answersFor(c, s, 'fr_to_en')]
+    const okMeanings = politeAccepted(c, [s.english, ...answersFor(c, s, 'fr_to_en')], s.english, 'en')
     const others = similarSentences(c, s, rng, 2, pool, (x) => !okMeanings.some((m) => sameAnswer(x.english, m, 'en')))
     return shuffle([s.english, ...others.map((x) => x.english)], rng)
   }
@@ -338,13 +366,13 @@ export function makeQuestion(c, type, s, round, rng, last, { cantListen = false,
     return { ...base, blankIndex, choices: shuffle([answer, ...distractors], rng), answer, shown: s.french }
   }
   if (type === 'QT06') {
-    const accepted = [s.english, ...answersFor(c, s, 'fr_to_en')]
+    const accepted = politeAccepted(c, [s.english, ...answersFor(c, s, 'fr_to_en')], s.english, 'en')
     if (variant === 'V0602') return { ...base, lang: 'en', typed: true, accepted, shown: s.english }
     return { ...base, lang: 'en', chips: shuffle([...englishChips(c, s), ...englishChipDistractors(c, s, chipDistractorCount(type, round), rng)], rng), accepted, shown: s.english }
   }
   if (type === 'QT07' || type === 'QT08') {
     const rows = c.swBySentence.get(s.sentence_id) ?? []
-    const accepted = type === 'QT07' ? [s.french] : [s.french, ...answersFor(c, s, 'en_to_fr')]
+    const accepted = type === 'QT07' ? [s.french] : politeAccepted(c, [s.french, ...answersFor(c, s, 'en_to_fr')], s.english)
     return { ...base, lang: 'fr', chips: shuffle([...rows.map(chipCase), ...frenchChipDistractors(c, rows, chipDistractorCount(type, round), rng)], rng), accepted, shown: s.french }
   }
   if (type === 'QT09') {
@@ -354,7 +382,7 @@ export function makeQuestion(c, type, s, round, rng, last, { cantListen = false,
       .sort((a, b) => wordIds(c, b).length - wordIds(c, a).length)
     const primary = answers[0]
     const q = {
-      ...base, lang: 'fr', accepted: answers.map((a) => a.french), shown: primary.french,
+      ...base, lang: 'fr', accepted: [...new Set(answers.flatMap((a) => politeAccepted(c, [a.french], a.english)))], shown: primary.french,
       answers: answers.map((a) => ({ french: a.french, english: a.english, audio: audioOf(a) })),
     }
     // Round 5 is keyboard only, including the written-out question under Can't listen now.
@@ -365,7 +393,7 @@ export function makeQuestion(c, type, s, round, rng, last, { cantListen = false,
   // Speaking (never graded): repeat what you hear (QT10), speak and compare (QT13). "Native" only with a real recording (R11).
   if (type === 'QT10' || type === 'QT13') return { ...base, speaking: true, native: Boolean(recordingOf(s)), shown: s.french }
   if (type === 'QT11') return { ...base, lang: 'fr', accepted: [s.french], shown: s.french }
-  return { ...base, lang: 'fr', accepted: [s.french, ...answersFor(c, s, 'en_to_fr')], shown: s.french } // QT12
+  return { ...base, lang: 'fr', accepted: politeAccepted(c, [s.french, ...answersFor(c, s, 'en_to_fr')], s.english), shown: s.french } // QT12
 }
 
 // A word gets a native recording when a one-word sentence has one; otherwise browser speech.
