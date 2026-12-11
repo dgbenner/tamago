@@ -9,7 +9,7 @@ import { versionName } from './src/lib/version.js'
 const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]))
 
 // The labs (Dan, 2026-11-15) are built and deployed, linked from the Developer page, but kept out of the offline cache.
-const LAB_PAGES = { main: 'index.html', lab: 'lab.html', 'design-lab': 'design-lab.html', 'voice-lab': 'voice-lab.html', 'lab-sounds': 'lab/sounds/index.html' }
+const LAB_PAGES = { main: 'index.html', lab: 'lab.html', 'design-lab': 'design-lab.html', 'voice-lab': 'voice-lab.html', 'lab-sounds': 'lab/sounds/index.html', 'lab-answer-bubble': 'lab/answer-bubble/index.html' }
 const LAB_PAGE = /^(lab\.html|design-lab\.html|voice-lab\.html|lab[\\/])/
 
 // Writes sw.js into the build folder, named by a hash of every built file's contents (2026-11-23, Dan: a first visit

@@ -1,0 +1,36 @@
+/* Answer Bubble Lab only (lab/answer-bubble). Nothing here is used by the app. */
+
+/* The device frames in the lab view. */
+.lab-device { position: relative; overflow: hidden; border-radius: 1.5rem; border: 2px solid var(--line); background: var(--bg); }
+.lab-device iframe { position: absolute; left: 0; top: 0; border: 0; transform-origin: 0 0; background: transparent; }
+
+/* Speech-bubble tails: a small square turned 45°, the bubble's fill with the ring's accent edge on its two outer
+   sides, so the tail reads as part of the bubble. */
+.lab-bubble { position: relative; }
+.lab-tail-left::before, .lab-tail-left-low::before, .lab-tail-c::before {
+  content: ''; position: absolute; width: 16px; height: 16px; background: var(--surface);
+  border: 3px solid var(--accent); border-top-color: transparent; border-right-color: transparent;
+}
+/* A: points left at the picture's middle. */
+.lab-tail-left::before { left: -9.5px; top: 50%; margin-top: -8px; transform: rotate(45deg); }
+/* B: points left from the bubble's lower edge, like a chat line from the speaker. */
+.lab-tail-left-low::before { left: -9.5px; bottom: 14px; transform: rotate(45deg); }
+/* C: points up at the picture on phones, left at it from 1024px, where the picture sits beside the bubble. */
+.lab-tail-c::before { left: 50%; top: -9.5px; margin-left: -8px; transform: rotate(135deg); }
+@media (min-width: 1024px) {
+  .lab-tail-c::before { left: -9.5px; top: 50%; margin: -8px 0 0; transform: rotate(45deg); }
+}
+
+/* B: the reply reads as the learner's turn in the conversation: a tail on the right, toward the learner. */
+.lab-reply-b { border-bottom-right-radius: 1rem; }
+.lab-reply-b::after {
+  content: ''; position: absolute; right: -7px; bottom: 12px; width: 14px; height: 14px; background: var(--toast-info-bg);
+  transform: rotate(45deg);
+}
+
+/* C: the speaker's stage, the top third of the screen, a quiet tint of the accent so it sets the speaker apart. */
+.lab-stage { min-height: 33dvh; background: color-mix(in srgb, var(--accent) 14%, var(--bg)); border-radius: 0 0 1.5rem 1.5rem; }
+.lab-stage .lab-bubble p { font-size: 1.5rem; }
+/* C: the reply stretches full width, so it's plainly a box to fill. */
+.lab-screen-C [data-reply-bubble] { padding-left: 0; }
+.lab-screen-C .lab-reply { width: 100%; min-height: 3.75rem; }
